@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SALES
+  MANAGER
+  CUSTOMER
+}
+
+enum ContactStatus {
+  LEAD
+  PROSPECT
+  CUSTOMER
+  CHURNED
+}
+
+enum ContactSource {
+  MANUAL
+  IMPORT
+  CAMPAIGN
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  DONE
+}
+
+enum InviteStatus {
+  INVITED
+  ATTENDED
+  NO_SHOW
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+}
+
+model User {
+  id             String      @id @default(uuid())
+  name           String
+  email          String      @unique
+  password       String
+  role           Role        @default(SALES)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  tasks          Task[]
+  campaigns      Campaign[]
+  contacts       Contact[]
+  events         Event[]
+  documents      Document[]
+  companyUpdates CompanyProfile[] @relation("UpdatedBy")
+}
+
+model Contact {
+  id           String         @id @default(uuid())
+  name         String
+  email        String?
+  phone        String?
+  company      String?
+  status       ContactStatus  @default(LEAD)
+  source       ContactSource  @default(MANUAL)
+  notes        String?
+  tags         String[]
+  assignedToId String?
+  assignedTo   User?          @relation(fields: [assignedToId], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  tasks        Task[]
+  eventInvites EventInvite[]
+  campaigns    CampaignRecipient[]
+}
+
+model Task {
+  id           String     @id @default(uuid())
+  title        String
+  description  String?
+  status       TaskStatus @default(TODO)
+  priority     Priority   @default(MEDIUM)
+  dueDate      DateTime?
+  assignedToId String
+  assignedTo   User       @relation(fields: [assignedToId], references: [id])
+  contactId    String?
+  contact      Contact?   @relation(fields: [contactId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Event {
+  id          String        @id @default(uuid())
+  title       String
+  description String?
+  date        DateTime
+  location    String?
+  status      EventStatus   @default(DRAFT)
+  createdById String
+  createdBy   User          @relation(fields: [createdById], references: [id])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  invites     EventInvite[]
+}
+
+model EventInvite {
+  id           String       @id @default(uuid())
+  eventId      String
+  event        Event        @relation(fields: [eventId], references: [id])
+  contactId    String
+  contact      Contact      @relation(fields: [contactId], references: [id])
+  status       InviteStatus @default(INVITED)
+  followUpSent Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+
+  @@unique([eventId, contactId])
+}
+
+model Campaign {
+  id          String              @id @default(uuid())
+  title       String
+  subject     String
+  bodyHtml    String
+  status      CampaignStatus      @default(DRAFT)
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdById String
+  createdBy   User                @relation(fields: [createdById], references: [id])
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  recipients  CampaignRecipient[]
+}
+
+model CampaignRecipient {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id])
+  opened     Boolean  @default(false)
+  clicked    Boolean  @default(false)
+  sentAt     DateTime?
+
+  @@unique([campaignId, contactId])
+}
+
+model Document {
+  id           String   @id @default(uuid())
+  title        String
+  fileName     String
+  fileUrl      String
+  fileType     String
+  fileSize     Int
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CompanyProfile {
+  id          String   @id @default(uuid())
+  name        String
+  logo        String?
+  tagline     String?
+  description String?
+  vision      String?
+  mission     String?
+  address     String?
+  phone       String?
+  email       String?
+  website     String?
+  instagram   String?
+  linkedin    String?
+  facebook    String?
+  updatedAt   DateTime @updatedAt
+  updatedById String
+  updatedBy   User     @relation("UpdatedBy", fields: [updatedById], references: [id])
+}

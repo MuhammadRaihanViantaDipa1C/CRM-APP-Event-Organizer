@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: crm_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password123
+      POSTGRES_DB: crm_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - crm_network
+
+  redis:
+    image: redis:7
+    container_name: crm_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - crm_network
+
+  pgadmin4:
+    image: dpage/pgadmin4
+    container_name: crm_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@crm.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - crm_network
+
+  minio:
+    image: minio/minio
+    container_name: crm_minio
+    restart: always
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - crm_network
+
+  createbuckets:
+    image: minio/mc
+    container_name: crm_minio_mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      /usr/bin/mc alias set myminio http://minio:9000 admin password123;
+      /usr/bin/mc mb -p myminio/documents;
+      /usr/bin/mc anonymous set public myminio/documents;
+      exit 0;
+      "
+    networks:
+      - crm_network
+
+volumes:
+  postgres_data:
+  minio_data:
+
+networks:
+  crm_network:
+    driver: bridge

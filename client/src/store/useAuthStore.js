@@ -21,6 +21,21 @@ const useAuthStore = create((set) => ({
     }
   },
 
+  loginWithGoogle: async (credential) => {
+    try {
+      const response = await api.post('/auth/google', { credential });
+      const { token, user } = response.data.data;
+      localStorage.setItem('token', token);
+      set({ user, isAuthenticated: true });
+      return { success: true, user };
+    } catch (error) {
+      return { 
+        success: false, 
+        message: error.response?.data?.message || 'Google Login failed' 
+      };
+    }
+  },
+
   register: async (name, email, password) => {
     try {
       const response = await api.post('/auth/register', { name, email, password, role: 'CUSTOMER' });

@@ -38,6 +38,11 @@ services:
       - postgres
     networks:
       - crm_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.pgadmin.rule=Host(`pgadmin.localhost`)"
+      - "traefik.http.routers.pgadmin.entrypoints=web"
+      - "traefik.http.services.pgadmin.loadbalancer.server.port=80"
 
   minio:
     image: minio/minio
@@ -54,6 +59,11 @@ services:
       - minio_data:/data
     networks:
       - crm_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.minio.rule=Host(`minio.localhost`)"
+      - "traefik.http.routers.minio.entrypoints=web"
+      - "traefik.http.services.minio.loadbalancer.server.port=9001"
 
   createbuckets:
     image: minio/mc
@@ -67,6 +77,22 @@ services:
       /usr/bin/mc anonymous set public myminio/documents;
       exit 0;
       "
+    networks:
+      - crm_network
+
+  traefik:
+    image: traefik:v3.0
+    container_name: crm_traefik
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - crm_network
 

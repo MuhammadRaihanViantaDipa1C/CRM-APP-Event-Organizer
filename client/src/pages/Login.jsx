@@ -10,7 +10,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState(null);
   const [isLogin, setIsLogin] = useState(true);
-  const { login, register: registerUser } = useAuthStore();
+  const { login, register: registerUser, loginWithGoogle } = useAuthStore();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -25,6 +25,58 @@ const Login = () => {
     };
     fetchProfile();
   }, []);
+
+  // Dynamically load Google script and render button
+  useEffect(() => {
+    const handleGoogleResponse = async (response) => {
+      setLoading(true);
+      const result = await loginWithGoogle(response.credential);
+      setLoading(false);
+      if (result.success) {
+        if (result.user?.role === 'CUSTOMER') {
+          navigate('/');
+        } else {
+          navigate('/app');
+        }
+      } else {
+        toast.error(result.message || 'Google Login failed.');
+      }
+    };
+
+    const initializeGoogle = () => {
+      if (!window.google) return;
+      const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'dummy-client-id.apps.googleusercontent.com';
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleResponse,
+      });
+      const btnContainer = document.getElementById('googleSignInBtn');
+      if (btnContainer) {
+        window.google.accounts.id.renderButton(btnContainer, {
+          theme: 'outline',
+          size: 'large',
+          width: '340',
+        });
+      }
+    };
+
+    const loadGoogleScript = () => {
+      if (window.google) {
+        initializeGoogle();
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = initializeGoogle;
+      document.body.appendChild(script);
+    };
+
+    if (isLogin) {
+      loadGoogleScript();
+    }
+  }, [isLogin, loginWithGoogle, navigate]);
 
   const onSubmit = async (data) => {
     setLoading(true);
@@ -143,6 +195,20 @@ const Login = () => {
             {loading ? 'Processing...' : (isLogin ? 'Sign In' : 'Sign Up')}
           </button>
         </form>
+
+        {isLogin && (
+          <>
+            <div className="flex items-center my-6">
+              <div className="flex-grow border-t border-slate-200"></div>
+              <span className="flex-shrink mx-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">or sign in with</span>
+              <div className="flex-grow border-t border-slate-200"></div>
+            </div>
+
+            <div className="flex justify-center w-full">
+              <div id="googleSignInBtn" className="w-full flex justify-center"></div>
+            </div>
+          </>
+        )}
 
         <div className="mt-8 text-center text-xs text-slate-400">
           Demo: admin@crm.com / password123
